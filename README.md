@@ -12,6 +12,7 @@ Xem [README-HOSTING.md](README-HOSTING.md). Có thể chạy static preview bằ
 ## Nội dung repository
 - index.html — giao diện ứng dụng.
 - styles.css — stylesheet bổ sung.
+- agent-hub/ — phòng chat & bộ nhớ chung (Obsidian + Graphify) cho mọi AI trên máy qua MCP. Xem [agent-hub/README.md](agent-hub/README.md).
 - server.js — máy chủ preview tĩnh, không phải backend ứng dụng.
 - .github/workflows/deploy-pages.yml — tự động triển khai GitHub Pages.
 - REVIEW_REPORT.md — đánh giá phạm vi và các giới hạn hiện tại.
