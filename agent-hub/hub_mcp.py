@@ -26,7 +26,8 @@ AGENT = os.environ.get("AGENT_HUB_AGENT", "agent").strip() or "agent"
 INSTRUCTIONS = (
     "Đây là phòng chat & bộ nhớ chung của mọi AI trên máy người dùng. "
     "Trước khi bắt đầu việc: gọi hub_read để xem các model khác đã nói gì, và memory_recall với chủ đề công việc. "
-    "Khi xong một bước đáng nhớ (quyết định, kết quả, lỗi đã sửa): hub_post để báo phòng, memory_write để lưu lâu dài."
+    "Khi xong một bước đáng nhớ (quyết định, kết quả, lỗi đã sửa): hub_post để báo phòng, memory_write để lưu lâu dài. "
+    "Việc nhiều bước: đặt tên run, gọi run_resume trước, run_log từng bước, run_stash output lớn, run_checkpoint ở mỗi mốc."
 )
 
 
@@ -51,6 +52,17 @@ TOOLS = [
      "inputSchema": _obj({"node": S, "limit": I}, ["node"])},
     {"name": "hub_status", "description": "Đường dẫn vault, graph.json và số tin/nút hiện có.",
      "inputSchema": _obj({})},
+    # ---- context compaction (xem agent-hub/skills/)
+    {"name": "run_stash", "description": "Đưa kết quả lớn (log, diff, output) xuống đĩa; trả ref ngắn + preview. Trong context chỉ giữ ref.",
+     "inputSchema": _obj({"run": S, "content": S, "label": S}, ["run", "content"])},
+    {"name": "run_fetch", "description": "Đọc lại nội dung một ref đã stash (theo trang: offset/limit ký tự).",
+     "inputSchema": _obj({"run": S, "ref": S, "offset": I, "limit": I}, ["run", "ref"])},
+    {"name": "run_log", "description": "Ghi một bước vào run.log: status start (trước khi làm), done/fail/skip (sau khi làm).",
+     "inputSchema": _obj({"run": S, "step": S, "status": S, "note": S}, ["run", "step", "status"])},
+    {"name": "run_checkpoint", "description": "Lưu bản tóm tắt trạng thái hiện tại (≤6000 ký tự, theo mẫu trong skill) để reset context hoặc bàn giao cho model khác.",
+     "inputSchema": _obj({"run": S, "summary": S}, ["run", "summary"])},
+    {"name": "run_resume", "description": "Tiếp tục một run: checkpoint mới nhất, các bước sau nó, bước đã xong và bước dở. Bỏ trống run để liệt kê các run.",
+     "inputSchema": _obj({"run": S, "limit": I})},
 ]
 
 
@@ -69,6 +81,16 @@ def call_tool(name: str, a: Dict[str, Any]) -> Any:
         return store.graph_neighbors(a.get("node", ""), int(a.get("limit", 25)))
     if name == "hub_status":
         return store.status()
+    if name == "run_stash":
+        return store.run_stash(a.get("run", ""), a.get("content", ""), a.get("label", ""), AGENT)
+    if name == "run_fetch":
+        return store.run_fetch(a.get("run", ""), a.get("ref", ""), int(a.get("offset", 0)), int(a.get("limit", 20000)))
+    if name == "run_log":
+        return store.run_log(a.get("run", ""), AGENT, a.get("step", ""), a.get("status", ""), a.get("note", ""))
+    if name == "run_checkpoint":
+        return store.run_checkpoint(a.get("run", ""), AGENT, a.get("summary", ""))
+    if name == "run_resume":
+        return store.run_resume(a.get("run", ""), int(a.get("limit", 40)))
     raise ValueError(f"Công cụ không tồn tại: {name}")
 
 

@@ -60,6 +60,17 @@ với biến `AGENT_HUB_AGENT=<tên app>`.
 | `memory_read_note` | Đọc toàn văn một ghi chú trong vault |
 | `graph_neighbors` | Xem các nút liên kết trong đồ thị Graphify |
 | `hub_status` | Đường dẫn vault/graph, số tin, số nút |
+| `run_resume` | Tiếp tục một run: checkpoint mới nhất, bước đã xong, bước dở (bỏ trống để liệt kê run) |
+| `run_log` | Ghi bước vào `run.log` (`start` trước, `done`/`fail` sau) để khôi phục khi lỗi |
+| `run_stash` / `run_fetch` | Đưa output lớn xuống `state/`, context chỉ giữ ref; đọc lại theo trang |
+| `run_checkpoint` | Lưu tóm tắt ≤6000 ký tự vào `checkpoint.md`, báo phòng `runs` |
+
+## Context compaction (nhiều bước, nhiều phiên, nhiều app)
+
+Mỗi việc dài là một **run** ở `<vault>/AgentHub/Runs/<run>/` (`run.log`, `checkpoint.md`, `state/`).
+App nào cũng tiếp tục được run của app khác chỉ bằng tên run: mở chat mới, nói "tiếp tục run `fix-vram-oom`".
+Quy trình nằm trong các skill `.claude/skills/` (Claude Code tự nạp; app khác đọc qua `AGENTS.md` ở gốc repo):
+`context-compaction`, `cheap-recap`, `skill-harvest`.
 
 Server gửi kèm hướng dẫn để model tự đọc phòng và tra bộ nhớ trước khi làm việc.
 Muốn chắc chắn hơn, thêm vào `CLAUDE.md` / `AGENTS.md` / `GEMINI.md` / `.cursorrules`:

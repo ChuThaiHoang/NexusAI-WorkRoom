@@ -287,3 +287,124 @@ def status() -> Dict[str, Any]:
         "graph_nodes": len(nodes),
         "messages": len(_read_all()),
     }
+
+
+# ---------------------------------------------------------------- phiên làm việc (context compaction)
+# <vault>/AgentHub/Runs/<run>/run.log         nhật ký append-only (jsonl): stash / step / checkpoint
+# <vault>/AgentHub/Runs/<run>/checkpoint.md   bản tóm tắt mới nhất (ghi đè), đọc được trong Obsidian
+# <vault>/AgentHub/Runs/<run>/state/<ref>.md  kết quả lớn đưa xuống đĩa; context chỉ giữ ref
+
+CHECKPOINT_MAX = 6000  # ký tự; giữ context phẳng, chi tiết thì run_stash
+STEP_STATUS = {"start", "done", "fail", "skip"}
+_REF = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
+
+
+def _now() -> str:
+    return datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def _run_dir(run: str) -> Path:
+    d = hub_dir() / "Runs" / _slug(run)
+    (d / "state").mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def _run_log(d: Path) -> List[Dict[str, Any]]:
+    f = d / "run.log"
+    if not f.exists():
+        return []
+    out = []
+    for line in f.read_text(encoding="utf-8").splitlines():
+        try:
+            out.append(json.loads(line))
+        except json.JSONDecodeError:
+            continue  # dòng ghi dở khi tiến trình chết: bỏ qua, phần còn lại vẫn dùng được
+    return out
+
+
+def _append(d: Path, entry: Dict[str, Any]) -> Dict[str, Any]:
+    entry = {"ts": _now(), **entry}
+    with _FileLock(d / ".lock"):
+        with (d / "run.log").open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    return entry
+
+
+def run_stash(run: str, content: str, label: str, author: str) -> Dict[str, Any]:
+    """State to disk: lưu kết quả lớn, trả về ref ngắn + preview."""
+    if not (content or "").strip():
+        raise ValueError("Cần có `content`.")
+    d = _run_dir(run)
+    ref = f"{datetime.now().strftime('%H%M%S')}-{uuid.uuid4().hex[:6]}"
+    (d / "state" / f"{ref}.md").write_text(content, encoding="utf-8")
+    label = (label or "").strip()[:120] or content.strip().splitlines()[0][:120]
+    _append(d, {"kind": "stash", "author": author, "ref": ref, "label": label, "chars": len(content)})
+    return {"run": d.name, "ref": ref, "label": label, "chars": len(content), "preview": content[:200]}
+
+
+def run_fetch(run: str, ref: str, offset: int = 0, limit: int = 20000) -> Dict[str, Any]:
+    if not _REF.match(ref or ""):
+        raise ValueError("`ref` không hợp lệ.")
+    p = _run_dir(run) / "state" / f"{ref}.md"
+    if not p.is_file():
+        raise ValueError(f"Không có ref `{ref}` trong run `{run}`.")
+    text = p.read_text(encoding="utf-8", errors="replace")
+    offset, limit = max(0, offset), max(1, min(limit, 50000))
+    end = offset + limit
+    return {"ref": ref, "content": text[offset:end], "total": len(text), "next_offset": end if end < len(text) else None}
+
+
+def run_log(run: str, author: str, step: str, status: str, note: str = "") -> Dict[str, Any]:
+    """Replay log: ghi `start` trước khi làm, `done`/`fail` sau khi làm."""
+    step, status = (step or "").strip()[:120], (status or "").strip().lower()
+    if not step or status not in STEP_STATUS:
+        raise ValueError(f"Cần `step` và `status` thuộc {sorted(STEP_STATUS)}.")
+    return _append(_run_dir(run), {"kind": "step", "author": author, "step": step, "status": status,
+                                   "note": (note or "").strip()[:1000]})
+
+
+def run_checkpoint(run: str, author: str, summary: str) -> Dict[str, Any]:
+    """Checkpoint: ghi đè checkpoint.md; bản cũ vẫn nằm trong run.log."""
+    summary = (summary or "").strip()
+    if not summary:
+        raise ValueError("Cần có `summary`.")
+    if len(summary) > CHECKPOINT_MAX:
+        raise ValueError(f"Tóm tắt dài {len(summary)} ký tự > {CHECKPOINT_MAX}. Đưa chi tiết vào run_stash và chỉ giữ ref.")
+    d = _run_dir(run)
+    n = 1 + sum(1 for e in _run_log(d) if e.get("kind") == "checkpoint")
+    entry = _append(d, {"kind": "checkpoint", "author": author, "n": n, "summary": summary})
+    (d / "checkpoint.md").write_text(
+        f"---\nrun: {d.name}\ncheckpoint: {n}\nauthor: {author}\nupdated: {entry['ts']}\ntags: [agent-hub, checkpoint]\n---\n\n{summary}\n",
+        encoding="utf-8",
+    )
+    post_message(author, f"[checkpoint] {d.name} #{n}: {summary.splitlines()[0][:200]}", "runs")
+    return {"run": d.name, "checkpoint": n, "path": str((d / "checkpoint.md").relative_to(vault_dir())).replace("\\", "/")}
+
+
+def run_resume(run: str = "", limit: int = 40) -> Dict[str, Any]:
+    """Khôi phục: checkpoint mới nhất + những gì xảy ra sau nó. Không có `run` thì liệt kê các run."""
+    if not (run or "").strip():
+        root = hub_dir() / "Runs"
+        runs = []
+        for d in sorted(root.iterdir() if root.exists() else [], key=lambda p: p.stat().st_mtime, reverse=True):
+            log = _run_log(d) if d.is_dir() else []
+            if log:
+                runs.append({"run": d.name, "last": log[-1]["ts"], "entries": len(log),
+                             "checkpoints": sum(1 for e in log if e.get("kind") == "checkpoint")})
+        return {"runs": runs[:limit]}
+    d = _run_dir(run)
+    log = _run_log(d)
+    last_cp = max((i for i, e in enumerate(log) if e.get("kind") == "checkpoint"), default=-1)
+    latest: Dict[str, Dict[str, Any]] = {}
+    for e in log:
+        if e.get("kind") == "step":
+            latest[e["step"]] = e
+    return {
+        "run": d.name,
+        "checkpoint": log[last_cp] if last_cp >= 0 else None,
+        "since_checkpoint": log[last_cp + 1:][-limit:],
+        "done": [s for s, e in latest.items() if e["status"] in ("done", "skip")],
+        # `start` không có `done` = bước bị cắt ngang: kiểm tra trạng thái thật trước khi làm lại
+        "unfinished": [{"step": s, "status": e["status"], "author": e.get("author"), "note": e.get("note", "")}
+                       for s, e in latest.items() if e["status"] in ("start", "fail")],
+    }
