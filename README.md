@@ -10,7 +10,8 @@ https://chuthaihoang.github.io/NexusAI-WorkRoom/
 Xem [README-HOSTING.md](README-HOSTING.md). Có thể chạy static preview bằng Node.js trên Windows và truy cập từ Android qua cùng Wi-Fi.
 
 ## Nội dung repository
-- index.html — giao diện ứng dụng.
+- `orca-vn/` — **OrcaVN**: lớp chạy & tối ưu Orca bằng tiếng Việt (Node.js thuần, 0 `npm install`). Chạy qua `start-orca-vn.bat` (Windows) hoặc `start-orca-vn.sh` (macOS/Linux). Xem [orca-vn/README.md](orca-vn/README.md).
+- index.html — giao diện ứng dụng prototype gốc.
 - styles.css — stylesheet bổ sung.
 - agent-hub/ — phòng chat & bộ nhớ chung (Obsidian + Graphify) cho mọi AI trên máy qua MCP. Xem [agent-hub/README.md](agent-hub/README.md).
 - server.js — máy chủ preview tĩnh, không phải backend ứng dụng.

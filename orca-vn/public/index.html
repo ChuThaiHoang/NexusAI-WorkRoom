@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OrcaVN — Điều khiển & tối ưu Orca</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar" role="banner">
+      <div class="topbar-brand">
+        <span class="brand-mark" aria-hidden="true">O</span>
+        <div class="brand-text">
+          <span class="brand-name">OrcaVN</span>
+          <span id="demo-badge" class="badge badge-warn hidden">Chế độ Demo</span>
+        </div>
+      </div>
+
+      <div class="topbar-status" aria-live="polite">
+        <span id="orca-pill" class="status-pill status-neutral">
+          <span class="status-dot"></span>
+          <span id="orca-pill-text">Đang kiểm tra Orca...</span>
+        </span>
+        <span id="ram-pill" class="status-pill status-neutral">RAM trống: —</span>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="btn-refresh-now" class="btn btn-secondary btn-sm" type="button" title="Làm mới dữ liệu">
+          Làm mới
+        </button>
+        <button id="btn-open-orca" class="btn btn-primary btn-sm" type="button">
+          Mở Orca
+        </button>
+        <button id="btn-theme-toggle" class="btn btn-ghost btn-sm" type="button" aria-label="Chuyển giao diện sáng hoặc tối">
+          Giao diện tối
+        </button>
+      </div>
+    </header>
+
+    <div id="cli-banner" class="notice-banner hidden" role="region" aria-label="Hướng dẫn kết nối Orca CLI">
+      <div class="notice-banner-body">
+        <strong id="cli-banner-title">Chưa bật Orca CLI</strong>
+        <p id="cli-banner-text"></p>
+      </div>
+      <form id="cli-path-form" class="notice-banner-form">
+        <input
+          id="cli-path-input"
+          type="text"
+          class="input input-sm"
+          placeholder="Hoặc dán đường dẫn tới file orca / orca.cmd / orca-ide..."
+          aria-label="Đường dẫn thủ công tới Orca CLI"
+        />
+        <button class="btn btn-secondary btn-sm" type="submit">Lưu đường dẫn</button>
+      </form>
+    </div>
+
+    <div class="workspace-frame">
+      <nav class="sidebar" aria-label="Điều hướng chính">
+        <button class="nav-item active" data-tab="workspaces" type="button">
+          <span class="nav-title">Công việc</span>
+          <span class="nav-sub">Tạo việc & chạy agent</span>
+        </button>
+        <button class="nav-item" data-tab="models" type="button">
+          <span class="nav-title">Cài đặt Model / AI</span>
+          <span class="nav-sub">CLI, Ollama, API & Preset</span>
+        </button>
+        <button class="nav-item" data-tab="setup" type="button">
+          <span class="nav-title">Setup Môi trường</span>
+          <span class="nav-sub">orca.yaml & worktree</span>
+        </button>
+        <button class="nav-item" data-tab="resources" type="button">
+          <span class="nav-title">Tối ưu RAM & Đĩa</span>
+          <span class="nav-sub">Dọn terminal & ổ cứng</span>
+        </button>
+
+        <div class="sidebar-footer">
+          <div class="sidebar-meta">
+            <span>Cập nhật: <strong id="sidebar-refresh-label">Thông minh (8s)</strong></span>
+            <span>RAM OrcaVN: <strong id="sidebar-app-ram">—</strong></span>
+          </div>
+        </div>
+      </nav>
+
+      <main id="view-root" class="main-content" tabindex="-1">
+        <div class="empty-state">Đang tải bảng điều khiển...</div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Modal xác nhận thao tác phá hủy -->
+  <div id="confirm-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+    <div class="modal-card">
+      <h2 id="confirm-title" class="modal-title">Xác nhận thao tác</h2>
+      <p id="confirm-message" class="modal-message"></p>
+      <div class="modal-actions">
+        <button id="confirm-cancel" class="btn btn-secondary" type="button">Hủy bỏ</button>
+        <button id="confirm-ok" class="btn btn-danger" type="button">Xác nhận thực hiện</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal nhập PIN chế độ LAN -->
+  <div id="pin-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pin-title">
+    <div class="modal-card">
+      <h2 id="pin-title" class="modal-title">Nhập mã PIN truy cập LAN</h2>
+      <p class="modal-message">
+        OrcaVN đang chạy qua Wi-Fi/LAN. Xem mã PIN 6 số trong cửa sổ terminal trên máy tính và nhập vào đây.
+      </p>
+      <form id="pin-form" class="stack-sm">
+        <input
+          id="pin-input"
+          type="password"
+          inputmode="numeric"
+          maxlength="12"
+          class="input"
+          placeholder="Nhập mã PIN 6 số"
+          autocomplete="off"
+          required
+        />
+        <p id="pin-error" class="text-err hidden"></p>
+        <div class="modal-actions">
+          <button class="btn btn-primary" type="submit">Mở khóa</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
